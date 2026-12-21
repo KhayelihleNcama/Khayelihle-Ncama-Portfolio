@@ -2,41 +2,55 @@
 
 An immersive, interactive 3D developer portfolio built to showcase my software development journey, technical skills, projects and creativity through an explorable floating island.
 
-## 🌍 Project Overview
+**Live site:** https://khayelihle-ncama-portfolio.vercel.app
 
-**KHAYELIHLE NCAMA Portfolio** is a 3D interactive website inspired by experimental and game-like web experiences.
+## Project Overview
 
-Instead of presenting information through a traditional scrolling portfolio, visitors will explore a floating island containing different locations. Each location represents a section of my professional and personal development journey.
+Drive around a floating island and visit its landmarks to explore my work.
 
-The goal is to create an engaging digital experience that combines software engineering, creativity, interactive design and 3D web development.
+## Features
 
-## 🎯 Project Objectives
+- Physics-based driving with wheel suspension
+- Smoke, dirt and tyre trails
+- Landmarks that respond as you drive up to them
+- Follow camera that reacts to speed and mouse movement
+- Engine sound and horn
 
-- Build an interactive 3D portfolio experience.
-- Showcase my software development projects.
-- Present my technical skills and technologies.
-- Introduce my background and development journey.
-- Demonstrate creativity and practical engineering abilities.
-- Create a responsive and accessible experience across devices.
+## Controls
 
-## 🏝️ The Developer Island
+| Action | Keyboard |
+| --- | --- |
+| Drive and steer | W A S D or arrow keys |
+| Boost | Shift |
+| Drift | Space |
+| Honk | H |
 
-The portfolio will feature five main destinations:
+A gamepad also works: left stick to steer, triggers to accelerate and reverse, and the bottom face button to boost.
 
-| Location | Description |
-|---|---|
-| Welcome House | Personal introduction and developer profile. |
-| Developer Lab | Programming languages, frameworks and technical skills. |
-| Project Gallery | Software projects, demonstrations and GitHub repositories. |
-| Learning Centre | Education, certifications and achievements. |
-| Communication Tower | Contact information and professional links. |
+## Built With
 
-## 🛠️ Technology Stack
+- React and TypeScript
+- Vite
+- Three.js with React Three Fiber
+- Rapier physics
+- Vercel for hosting
 
-| Technology | Purpose |
-|---|---|
-| React | Frontend development |
-| TypeScript | Type-safe application development |
-| Vite | Development environment and build tooling |
-| Three.js | 3D graphics and environments |
-| React Three Fiber | Three.js integration with React |
+## Run Locally
+
+```bash
+git clone https://github.com/KhayelihleNcama/Khayelihle-Ncama-Portfolio.git
+cd Khayelihle-Ncama-Portfolio
+npm install
+npm run dev
+```
+
+To create a production build:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Author
+
+**Khayelihle Ncama** — [GitHub](https://github.com/KhayelihleNcama)
