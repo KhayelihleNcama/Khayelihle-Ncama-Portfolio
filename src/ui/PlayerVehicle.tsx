@@ -282,8 +282,7 @@ function applyYawDamping(
   const angularVelocity = body.angvel()
   const baseDamping = isDrifting ? 6.5 : 2.2
   const steerRelief = Math.abs(steerInput) > 0.25 ? 0.65 : 1
-  const dampingRate = baseDamping * steerRelief
-  const blend = Math.min(1, dampingRate * dt)
+  const blend = Math.min(1, baseDamping * steerRelief * dt)
   const yawTorqueImpulse =
     -angularVelocity.y * blend * body.mass() * 0.45 * WORLD_SCALE ** 2
 
@@ -321,6 +320,8 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
   const driftingRef = useRef(false)
   const upsideDownTime = useRef(0)
   const wheelMeshes = useRef<(Mesh | null)[]>([])
+  const wheelSpin = useRef(0)
+  const alignForward = useRef(new Vector3())
   const prevCompression = useRef<number[]>([0, 0, 0, 0])
   const wheelWasGrounded = useRef<boolean[]>([false, false, false, false])
   const missFrames = useRef<number[]>([0, 0, 0, 0])
@@ -345,7 +346,6 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
   const bodyQuat = useRef(new Quaternion())
   const bodyUp = useRef(new Vector3())
   const correctionAxis = useRef(new Vector3())
-  const alignForward = useRef(new Vector3())
   const downDir = useRef(new Vector3())
   const forwardDir = useRef(new Vector3())
   const rightDir = useRef(new Vector3())
@@ -442,6 +442,20 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
       keys.current[event.code] = true
 
       if (!event.repeat && event.code === 'KeyH') carAudio.playHonk()
+      if (!event.repeat && !driveInput.controlsPaused) {
+        const body = bodyRef.current
+        if (
+          event.code === 'KeyJ' &&
+          body &&
+          groundedWheelCount.current >= 3
+        ) {
+          body.applyImpulse(
+            { x: 0, y: body.mass() * 4 * WORLD_SCALE, z: 0 },
+            true,
+          )
+        }
+        if (event.code === 'KeyR') driveInput.resetRequested = true
+      }
     }
     const onKeyUp = (event: KeyboardEvent) => {
       if (isInteractiveTarget(event.target)) {
@@ -726,9 +740,6 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
         })
       }
 
-      if (wheelMesh) {
-        wheelMesh.rotation.y = wheel.steers ? controls.current.steer * 0.35 : 0
-      }
     }
 
     if (groundedWheelCount.current > 0) {
@@ -772,6 +783,15 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
       bodyQuat.current,
       rightDir.current,
     )
+    if (
+      keys.current['KeyB'] &&
+      !driveInput.controlsPaused &&
+      groundedWheelCount.current > 0
+    ) {
+      const v = body.linvel()
+      const slow = Math.exp(-6 * dt)
+      body.setLinvel({ x: v.x * slow, y: v.y, z: v.z * slow }, true)
+    }
   })
 
   useFrame((_, rawDelta) => {
@@ -963,10 +983,7 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
         slopeNormal.current,
       )
 
-      if (
-        Math.abs(steer) > 0.02 &&
-        Math.abs(forwardSpeed) > 0.1 * WORLD_SCALE
-      ) {
+      if (Math.abs(steer) > 0.02 && Math.abs(forwardSpeed) > 0.1 * WORLD_SCALE) {
         const steerFactor = forwardSpeed >= 0 ? 1 : -1
         body.applyTorqueImpulse(
           {
@@ -998,14 +1015,7 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
         bodyQuat.current,
         alignForward.current,
       )
-
-      applyYawDamping(
-        body,
-        groundedWheelCount.current,
-        isDrifting,
-        steer,
-        dt,
-      )
+      applyYawDamping(body, groundedWheelCount.current, isDrifting, steer, dt)
 
       applyUprightStabilization(
         body,
@@ -1140,6 +1150,18 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
       position.z,
     )
 
+    const rollSpeed =
+      velocity.x * forwardDir.current.x + velocity.z * forwardDir.current.z
+    wheelSpin.current -= (rollSpeed * dt) / WHEEL_RADIUS
+    wheelMeshes.current.forEach((mesh, i) => {
+      mesh?.rotation.set(
+        wheelSpin.current,
+        WHEELS[i].steers ? steer * 0.35 : 0,
+        Math.PI / 2,
+        'YXZ',
+      )
+    })
+
     const speedRatio = Math.min(speed / (8.5 * WORLD_SCALE), 1)
     const followDistance = (7.5 + speedRatio * 1.5) * WORLD_SCALE
     const cameraHeight = (4.2 + speedRatio * 0.5) * WORLD_SCALE
@@ -1199,43 +1221,31 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
           restitution={0}
         />
         <group ref={visualVehicle}>
-          <mesh position={[0, 0, 0]} castShadow receiveShadow>
-            <boxGeometry
-              args={[
-                0.9 * WORLD_SCALE,
-                0.44 * WORLD_SCALE,
-                1.44 * WORLD_SCALE,
-              ]}
-            />
-            <meshStandardMaterial color="#e05a47" flatShading />
-          </mesh>
-          <mesh
-            position={[0, 0.3 * WORLD_SCALE, 0.08 * WORLD_SCALE]}
-            castShadow
-          >
-            <boxGeometry
-              args={[
-                0.72 * WORLD_SCALE,
-                0.28 * WORLD_SCALE,
-                0.72 * WORLD_SCALE,
-              ]}
-            />
-            <meshStandardMaterial color="#1f2937" flatShading />
-          </mesh>
-          <mesh position={[0, 0.03 * WORLD_SCALE, -0.73 * WORLD_SCALE]}>
-            <boxGeometry
-              args={[
-                0.68 * WORLD_SCALE,
-                0.1 * WORLD_SCALE,
-                0.05 * WORLD_SCALE,
-              ]}
-            />
-            <meshStandardMaterial
-              color="#fef08a"
-              emissive="#fef08a"
-              emissiveIntensity={0.8}
-            />
-          </mesh>
+          <group scale={WORLD_SCALE}>
+            {(
+              [
+                // [x, y, z, width, height, length, colour]
+                [0, -0.02, 0, 0.9, 0.26, 1.44, '#e05a47'], // lower body
+                [0, 0.27, -0.14, 0.82, 0.32, 0.52, '#e05a47'], // cab
+                [0, 0.31, -0.14, 0.84, 0.17, 0.42, '#1f2937'], // side windows
+                [0, 0.31, -0.14, 0.7, 0.17, 0.54, '#1f2937'], // front and back windows
+                [-0.41, 0.18, 0.42, 0.08, 0.14, 0.6, '#e05a47'], // left bed wall
+                [0.41, 0.18, 0.42, 0.08, 0.14, 0.6, '#e05a47'], // right bed wall
+                [0, 0.18, 0.69, 0.9, 0.14, 0.06, '#e05a47'], // tailgate
+                [0, -0.1, -0.74, 0.94, 0.1, 0.08, '#334155'], // front bumper
+                [0, -0.1, 0.74, 0.94, 0.1, 0.08, '#334155'], // rear bumper
+                [-0.3, 0.04, -0.73, 0.18, 0.09, 0.03, '#fef08a'], // headlights
+                [0.3, 0.04, -0.73, 0.18, 0.09, 0.03, '#fef08a'],
+                [-0.34, 0.04, 0.73, 0.14, 0.08, 0.03, '#991b1b'], // tail lights
+                [0.34, 0.04, 0.73, 0.14, 0.08, 0.03, '#991b1b'],
+              ] as const
+            ).map(([x, y, z, w, h, l, color], i) => (
+              <mesh key={i} position={[x, y, z]} castShadow receiveShadow>
+                <boxGeometry args={[w, h, l]} />
+                <meshStandardMaterial color={color} flatShading />
+              </mesh>
+            ))}
+          </group>
           {WHEELS.map((wheel, index) => (
             <mesh
               key={wheel.name}
@@ -1254,6 +1264,16 @@ export function PlayerVehicle({ onNearbyChange }: PlayerVehicleProps) {
                 args={[WHEEL_RADIUS, WHEEL_RADIUS, 0.22 * WORLD_SCALE, 10]}
               />
               <meshStandardMaterial color="#1e293b" flatShading />
+              <mesh>
+                <boxGeometry
+                  args={[
+                    WHEEL_RADIUS * 1.4,
+                    0.23 * WORLD_SCALE,
+                    WHEEL_RADIUS * 0.25,
+                  ]}
+                />
+                <meshStandardMaterial color="#cbd5e1" />
+              </mesh>
             </mesh>
           ))}
         </group>
